@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>图片对照工具｜文本滚动 + 图片点按切换</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background-color: #eef2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #1e2a3a, #0f1a24);
+            color: white;
+            padding: 20px 24px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            letter-spacing: -0.3px;
+        }
+        .header p {
+            margin: 8px 0 0;
+            opacity: 0.85;
+            font-size: 0.9rem;
+        }
+        .upload-area {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            padding: 20px;
+            background: #f9fafb;
+            border-bottom: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+        }
+        .upload-btn {
+            background: #2c7da0;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: none;
+            transition: all 0.2s;
+            display: inline-block;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .upload-btn:hover {
+            background: #1f5e7e;
+            transform: translateY(-1px);
+        }
+        .status {
+            padding: 12px 20px;
+            text-align: center;
+            background: #fef9e3;
+            color: #b45f06;
+            border-bottom: 1px solid #fde6b6;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        .main {
+            display: flex;
+            flex-wrap: wrap;
+            min-height: 70vh;
+        }
+        /* 左侧图片区域 */
+        .image-panel {
+            flex: 1.2;
+            min-width: 320px;
+            background: #fefefe;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #e2edf2;
+        }
+        /* 图片容器：支持上下滚动，方便查看长图细节 */
+        .image-scroll-box {
+            background: #f1f5f9;
+            border-radius: 20px;
+            padding: 12px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 1px 4px rgba(0,0,0,0.02), 0 2px 8px rgba(0,0,0,0.05);
+            max-height: 65vh;
+            overflow-y: auto;
+            overflow-x: auto;
+            transition: all 0.1s;
+        }
+        .image-scroll-box img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 12px;
+            object-fit: contain;
+            pointer-events: auto;
+        }
+        /* 自定义滚动条 */
+        .image-scroll-box::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .image-scroll-box::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 10px;
+        }
+        .image-scroll-box::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 10px;
+        }
+        .thumbnail-list {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 12px 4px;
+            scrollbar-width: thin;
+        }
+        .thumbnail {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 12px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: 0.2s;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .thumbnail.active {
+            border-color: #2c7da0;
+            transform: scale(1.02);
+            box-shadow: 0 4px 10px rgba(44,125,160,0.2);
+        }
+        .file-info {
+            margin-top: 12px;
+            font-size: 0.8rem;
+            color: #2c3e50;
+            text-align: center;
+            background: #f1f5f9;
+            padding: 6px 12px;
+            border-radius: 40px;
+        }
+        .helper-note {
+            font-size: 0.75rem;
+            color: #5b6e8c;
+            text-align: center;
+            margin-top: 12px;
+            background: #eef2ff;
+            padding: 6px 10px;
+            border-radius: 30px;
+            display: inline-block;
+            width: fit-content;
+            align-self: center;
+        }
+        /* 右侧文本区域 */
+        .text-panel {
+            flex: 1;
+            min-width: 320px;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+        .text-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 16px;
+            font-weight: 600;
+            border-bottom: 2px solid #eef2f5;
+            padding-bottom: 10px;
+            color: #1e293b;
+        }
+        /* 文本内容区：可滚动，方便长文本对照 */
+        .text-content {
+            flex: 1;
+            overflow-y: auto;
+            background: #fefefe;
+            border: 1px solid #e9edf2;
+            border-radius: 20px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            max-height: 65vh;
+            box-shadow: inset 0 1px 2px #00000008;
+        }
+        .text-content p {
+            margin: 0 0 1.1em 0;
+            padding: 6px 8px;
+            transition: all 0.15s;
+            border-radius: 12px;
+        }
+        .text-content p.highlight {
+            background-color: #ffecb3;
+            border-left: 5px solid #ffb74d;
+            padding-left: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+        }
+        /* 底部滑动 + 按钮区域（图片点按切换核心） */
+        .slider-container {
+            padding: 20px 24px;
+            background: #f8fafc;
+            border-top: 1px solid #e2edf2;
+            text-align: center;
+        }
+        input[type="range"] {
+            width: 85%;
+            margin: 8px 0 12px;
+            accent-color: #2c7da0;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-top: 8px;
+        }
+        .nav-btn {
+            background: #2c7da0;
+            border: none;
+            color: white;
+            padding: 10px 32px;
+            border-radius: 48px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: 0.2s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .nav-btn:hover {
+            background: #1f5e7e;
+            transform: scale(0.98);
+        }
+        .page-indicator {
+            background: #e9ecef;
+            padding: 6px 14px;
+            border-radius: 60px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        @media (max-width: 768px) {
+            .main {
+                flex-direction: column;
+            }
+            .image-panel {
+                border-right: none;
+                border-bottom: 1px solid #e2edf2;
+            }
+            .image-scroll-box {
+                max-height: 50vh;
+            }
+            .text-content {
+                max-height: 50vh;
+            }
+            .nav-btn {
+                padding: 8px 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📖 图文对照工作台</h1>
+        <p>文本自由滚动 · 图片上下滑动细节 · 点击「下一张」切换</p>
+    </div>
+
+    <div class="upload-area">
+        <label class="upload-btn">
+            📁 选择图片文件夹
+            <input type="file" id="folderInput" webkitdirectory multiple style="display: none;">
+        </label>
+        <label class="upload-btn">
+            📄 选择 txt 文件（用 ---PAGE_BREAK--- 分割）
+            <input type="file" id="txtInput" accept=".txt" style="display: none;">
+        </label>
+    </div>
+
+    <div class="status" id="statusMsg">✨ 请先上传图片文件夹，再上传对应的 txt 文本</div>
+
+    <div class="main">
+        <!-- 左侧：图片区域，可上下滑动，支持点击缩略图/下一页切换 -->
+        <div class="image-panel">
+            <div class="image-scroll-box" id="imageScrollBox">
+                <img id="currentImage" alt="当前图片" style="max-width: 100%; display: block;">
+            </div>
+            <div class="thumbnail-list" id="thumbnailList"></div>
+            <div class="file-info" id="imageInfo"></div>
+            <div class="helper-note">⬆️⬇️ 图片区域可上下滚动查看细节 | 点击缩略图或下方按钮换图</div>
+        </div>
+
+        <!-- 右侧：文本区域，可自由滚动 -->
+        <div class="text-panel">
+            <div class="text-header">
+                <span>📄 对应文本段落</span>
+                <span class="page-indicator" id="pageIndicator">- / -</span>
+            </div>
+            <div class="text-content" id="textContent">
+                等待上传文本...
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部切换控件：滑块 + 明确的上一张/下一张按钮 -->
+    <div class="slider-container">
+        <input type="range" id="pageSlider" min="0" max="0" value="0" step="1">
+        <div class="controls">
+            <button class="nav-btn" id="prevBtn">◀ 上一张</button>
+            <button class="nav-btn" id="nextBtn">下一张 ▶</button>
+        </div>
+        <div style="font-size: 0.75rem; margin-top: 12px; color: #5b6e8c;">
+            💡 提示：文本区域可上下滚动浏览全文；图片支持上下滑动查看局部，点击「下一张」切换图片
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 全局数据 ----------
+    let images = [];            // 图片文件对象数组
+    let paragraphs = [];        // 文本段落数组（按图片数量分割）
+    let currentIndex = 0;       // 当前显示的图片索引
+
+    // DOM 元素
+    const folderInput = document.getElementById('folderInput');
+    const txtInput = document.getElementById('txtInput');
+    const statusMsg = document.getElementById('statusMsg');
+    const currentImage = document.getElementById('currentImage');
+    const thumbnailList = document.getElementById('thumbnailList');
+    const textContentDiv = document.getElementById('textContent');
+    const pageSlider = document.getElementById('pageSlider');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const pageIndicator = document.getElementById('pageIndicator');
+    const imageInfo = document.getElementById('imageInfo');
+    const imageScrollBox = document.getElementById('imageScrollBox');
+
+    // 文本分隔符 (与原始规范一致)
+    const PAGE_BREAK = '---PAGE_BREAK---';
+
+    // ---------- 辅助函数 ----------
+    function readFileAsText(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => resolve(e.target.result);
+            reader.onerror = e => reject(e);
+            reader.readAsText(file, 'UTF-8');
+        });
+    }
+
+    function readImageAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => resolve(e.target.result);
+            reader.onerror = e => reject(e);
+            reader.readAsDataURL(file);
+        });
+    }
+
+    // 自然排序（按文件名数字/字母排序）
+    function sortImagesByFilename(imagesArray) {
+        return imagesArray.sort((a, b) => {
+            const nameA = a.name.toLowerCase();
+            const nameB = b.name.toLowerCase();
+            return nameA.localeCompare(nameB, undefined, { numeric: true });
+        });
+    }
+
+    // 渲染缩略图（异步，不卡界面）
+    async function renderThumbnails() {
+        thumbnailList.innerHTML = '';
+        if (!images.length) return;
+        for (let i = 0; i < images.length; i++) {
+            const imgFile = images[i];
+            try {
+                const dataUrl = await readImageAsDataURL(imgFile);
+                const thumb = document.createElement('img');
+                thumb.className = 'thumbnail';
+                if (i === currentIndex) thumb.classList.add('active');
+                thumb.src = dataUrl;
+                thumb.title = imgFile.name;
+                thumb.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    currentIndex = i;
+                    updateDisplay();
+                });
+                thumbnailList.appendChild(thumb);
+            } catch (err) {
+                console.warn(`缩略图失败: ${imgFile.name}`);
+                // 生成占位符
+                const fallback = document.createElement('div');
+                fallback.className = 'thumbnail';
+                fallback.style.background = '#cbd5e1';
+                fallback.style.display = 'flex';
+                fallback.style.alignItems = 'center';
+                fallback.style.justifyContent = 'center';
+                fallback.textContent = '📷';
+                fallback.title = imgFile.name;
+                fallback.addEventListener('click', () => {
+                    currentIndex = i;
+                    updateDisplay();
+                });
+                thumbnailList.appendChild(fallback);
+            }
+        }
+    }
+
+    // 高亮右侧当前段落，并自动滚动到视野中央
+    function highlightCurrentParagraph() {
+        const paragraphsElements = document.querySelectorAll('#textContent p');
+        if (!paragraphsElements.length) return;
+        if (currentIndex >= paragraphsElements.length) return;
+        paragraphsElements.forEach(p => p.classList.remove('highlight'));
+        const targetPara = paragraphsElements[currentIndex];
+        if (targetPara) {
+            targetPara.classList.add('highlight');
+            targetPara.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    // 渲染右侧文本（将段落数组转成html）
+    function renderTextContent() {
+        if (!paragraphs.length) {
+            textContentDiv.innerHTML = '<p style="color: #888;">📭 暂无文本内容，请上传包含分隔符的txt文件<br>（段落之间用 ---PAGE_BREAK--- 分隔）</p>';
+            return;
+        }
+        let html = '';
+        paragraphs.forEach((para, idx) => {
+            const displayText = para.trim() === '' ? '⚠️ 空白段落' : para;
+            html += `<p data-index="${idx}">${escapeHtml(displayText)}</p>`;
+        });
+        textContentDiv.innerHTML = html;
+        highlightCurrentParagraph();
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // 重置图片滚动位置（每次切换图片后滚动到顶部，便于从头看长图）
+    function resetImageScrollPosition() {
+        if (imageScrollBox) {
+            imageScrollBox.scrollTop = 0;
+            imageScrollBox.scrollLeft = 0;
+        }
+    }
+
+    // 更新核心界面：图片、缩略图高亮、滑块、指示器、文本高亮
+    async function updateDisplay() {
+        if (!images.length) {
+            currentImage.src = '';
+            imageInfo.innerText = '未加载图片';
+            pageIndicator.innerText = '0 / 0';
+            pageSlider.max = 0;
+            return;
+        }
+
+        // 边界保护
+        if (currentIndex >= images.length) currentIndex = images.length - 1;
+        if (currentIndex < 0) currentIndex = 0;
+
+        const imgFile = images[currentIndex];
+        try {
+            const dataUrl = await readImageAsDataURL(imgFile);
+            // 切换图片时，先重置滚动位置（在图片加载完成后重置，保证准确高度）
+            const oldOnload = currentImage.onload;
+            currentImage.src = dataUrl;
+            currentImage.onload = () => {
+                resetImageScrollPosition();
+            };
+            if (currentImage.complete) {
+                resetImageScrollPosition();
+            }
+        } catch (err) {
+            console.error(err);
+            currentImage.src = '';
+            statusMsg.innerText = `图片加载失败: ${imgFile.name}`;
+        }
+
+        // 更新缩略图 active 状态
+        const thumbs = document.querySelectorAll('.thumbnail');
+        thumbs.forEach((thumb, idx) => {
+            if (idx === currentIndex) thumb.classList.add('active');
+            else thumb.classList.remove('active');
+        });
+
+        // 更新滑块与指示器
+        pageSlider.value = currentIndex;
+        pageSlider.max = images.length - 1;
+        pageIndicator.innerText = `${currentIndex+1} / ${images.length}`;
+        imageInfo.innerText = `📷 ${imgFile.name}  (${currentIndex+1}/${images.length})`;
+
+        // 高亮对应的文本段落（如果有）
+        if (paragraphs.length > 0) {
+            highlightCurrentParagraph();
+        }
+
+        // 状态栏提示数量匹配情况（温和提醒）
+        if (paragraphs.length && paragraphs.length !== images.length) {
+            statusMsg.innerText = `⚠️ 文本段落数(${paragraphs.length})与图片数(${images.length})不一致，请检查分隔符。但仍可对照查看。`;
+        } else if (paragraphs.length && paragraphs.length === images.length) {
+            statusMsg.innerText = `✅ 图文配对成功 · ${images.length}张图片 / ${paragraphs.length}段文本 · 点击「下一张」对照`;
+        } else if (images.length && !paragraphs.length) {
+            statusMsg.innerText = `📁 已加载 ${images.length} 张图片，请上传txt文件（分隔符: ---PAGE_BREAK---）`;
+        }
+    }
+
+    // 处理 txt 文件
+    async function processTxtFile(file) {
+        if (!file) return;
+        try {
+            const content = await readFileAsText(file);
+            let parts = content.split(PAGE_BREAK).map(p => p.trim());
+            // 过滤掉完全为空的段落（避免因多余分隔符导致空段落太多）
+            parts = parts.filter(p => p !== '');
+
+            if (images.length === 0) {
+                statusMsg.innerText = '请先上传图片文件夹，再关联文本';
+                paragraphs = [];
+                renderTextContent();
+                return;
+            }
+
+            if (parts.length !== images.length) {
+                statusMsg.innerText = `📌 注意：文本段落数(${parts.length})与图片数(${images.length})不一致。确保txt每个段落用 "${PAGE_BREAK}" 分割，且数量匹配以获得最佳体验。`;
+            } else {
+                statusMsg.innerText = `🎉 文本加载成功，共 ${parts.length} 段，与图片数量完全匹配！`;
+            }
+            paragraphs = parts;
+            renderTextContent();
+            // 滑块范围在updateDisplay里也会刷新，但先更新一下最大值
+            if (images.length) pageSlider.max = images.length - 1;
+            await updateDisplay();
+        } catch (err) {
+            statusMsg.innerText = '读取 txt 失败: ' + err.message;
+            console.error(err);
+        }
+    }
+
+    // ---------- 事件绑定 ----------
+    folderInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        const imageFiles = files.filter(file => /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(file.name));
+        if (imageFiles.length === 0) {
+            statusMsg.innerText = '❌ 所选文件夹中没有图片（支持 jpg/png/gif/bmp/webp）';
+            images = [];
+            thumbnailList.innerHTML = '';
+            currentImage.src = '';
+            paragraphs = [];
+            renderTextContent();
+            pageSlider.max = 0;
+            pageIndicator.innerText = '0 / 0';
+            return;
+        }
+        images = sortImagesByFilename(imageFiles);
+        currentIndex = 0;
+        statusMsg.innerText = `📸 已加载 ${images.length} 张图片，请上传对应的txt文件。`;
+
+        // 重置文本相关，等待新txt
+        paragraphs = [];
+        textContentDiv.innerHTML = '等待上传文本...';
+        await renderThumbnails();
+
+        // 如果之前有txt文件且用户重新选择了文件夹，需要重新处理文本以匹配新图片数量
+        if (txtInput.files.length > 0) {
+            await processTxtFile(txtInput.files[0]);
+        } else {
+            await updateDisplay();
+            resetImageScrollPosition();
+        }
+    });
+
+    txtInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (images.length === 0) {
+            statusMsg.innerText = '请先选择图片文件夹，再上传文本文件。';
+            return;
+        }
+        await processTxtFile(file);
+    });
+
+    // 滑块切换
+    pageSlider.addEventListener('input', (e) => {
+        const idx = parseInt(e.target.value, 10);
+        if (idx >= 0 && idx < images.length) {
+            currentIndex = idx;
+            updateDisplay();
+        }
+    });
+
+    // 上一张 / 下一张（核心：图片通过按钮点按切换）
+    prevBtn.addEventListener('click', () => {
+        if (images.length && currentIndex > 0) {
+            currentIndex--;
+            updateDisplay();
+        } else if (images.length && currentIndex === 0) {
+            // 可选：轻提示
+            statusMsg.innerText = '已是第一张图片';
+            setTimeout(() => {
+                if (paragraphs.length && paragraphs.length === images.length)
+                    statusMsg.innerText = `✅ 图文配对成功 · ${images.length}张图片 / ${paragraphs.length}段文本`;
+                else if (images.length) statusMsg.innerText = `📸 共 ${images.length} 张图片`;
+            }, 800);
+        }
+    });
+
+    nextBtn.addEventListener('click', () => {
+        if (images.length && currentIndex < images.length - 1) {
+            currentIndex++;
+            updateDisplay();
+        } else if (images.length && currentIndex === images.length - 1) {
+            statusMsg.innerText = '已是最后一张图片';
+            setTimeout(() => {
+                if (paragraphs.length && paragraphs.length === images.length)
+                    statusMsg.innerText = `✅ 图文配对成功 · ${images.length}张图片 / ${paragraphs.length}段文本`;
+                else if (images.length) statusMsg.innerText = `📸 共 ${images.length} 张图片`;
+            }, 800);
+        }
+    });
+
+    // 键盘左右键支持（上一张/下一张）
+    window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        if (e.key === 'ArrowLeft') {
+            prevBtn.click();
+            e.preventDefault();
+        } else if (e.key === 'ArrowRight') {
+            nextBtn.click();
+            e.preventDefault();
+        }
+    });
+
+    // 初始化占位
+    function initPlaceholder() {
+        statusMsg.innerText = '✨ 上传图片文件夹 + txt文件（用 ---PAGE_BREAK--- 分割段落）';
+        pageIndicator.innerText = '0 / 0';
+        imageInfo.innerText = '等待图片';
+    }
+    initPlaceholder();
+</script>
+</body>
+</html>
